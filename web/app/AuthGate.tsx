@@ -3,18 +3,19 @@
 // login screen. Listens for password changes (including 401-triggered
 // clears from lib/api.ts and changes from other tabs) and re-renders.
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { getPassword, onAuthChanged, setPassword } from "@/lib/auth";
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
-  // null = still resolving on the client (SSR-safe). true/false = decided.
-  const [authed, setAuthed] = useState<boolean | null>(null);
+  // Subscribe to the stored password as an external store. The server
+  // snapshot is null, so SSR and the first client paint render nothing
+  // (no login-screen flash); after hydration it is true/false.
+  const authed = useSyncExternalStore<boolean | null>(
+    onAuthChanged,
+    () => !!getPassword(),
+    () => null,
+  );
   const [pw, setPw] = useState("");
-
-  useEffect(() => {
-    setAuthed(!!getPassword());
-    return onAuthChanged(() => setAuthed(!!getPassword()));
-  }, []);
 
   if (authed === null) return null;     // brief blank on first paint, avoids flash
   if (authed) return <>{children}</>;
