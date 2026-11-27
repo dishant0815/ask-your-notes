@@ -2,6 +2,8 @@
 
 A personal RAG (Retrieval-Augmented Generation) app: upload your notes or PDFs, ask questions in a chat, and get answers grounded in **your** documents — with citations pointing back to the source.
 
+> **Portfolio project on mock/sample data.** It runs locally with the sample notes in [`samples/`](samples/) or files you upload yourself. There is no hosted service and no real users; uploaded text stays in your local Postgres apart from what is sent to Gemini to embed it and answer questions.
+
 > **Status:** ✅ Shipped. Runs locally per the [run guide](#run-it-locally). The repository — code, ADRs, journal, and commit history — is the deliverable; see [ADR-0013](docs/decisions/0013-ship-on-github-not-the-cloud.md) for why we did not pursue a hosted public deployment.
 
 ## Why this exists
@@ -12,7 +14,7 @@ This is a learning vehicle. The author is a Product Manager + NYU MOT grad stude
 
 | Layer | Choice |
 |---|---|
-| Frontend | **Next.js 15** (App Router, TypeScript, Tailwind) — see [ADR-0011](docs/decisions/0011-web-frontend-supersedes-android.md) for why this replaced the original Native Android plan |
+| Frontend | **Next.js 16** (App Router, TypeScript, Tailwind) — see [ADR-0011](docs/decisions/0011-web-frontend-supersedes-android.md) for why this replaced the original Native Android plan |
 | Backend | .NET 10 Web API (Clean Architecture) |
 | Database | PostgreSQL 17 + [pgvector](https://github.com/pgvector/pgvector) |
 | AI orchestration | [Semantic Kernel](https://github.com/microsoft/semantic-kernel) |
@@ -26,6 +28,8 @@ This is a learning vehicle. The author is a Product Manager + NYU MOT grad stude
 ```
 ask-your-notes/
 ├── README.md                 # you are here
+├── ROADMAP.md                # Now / Next / Later
+├── CHANGELOG.md
 ├── docs/
 │   ├── decisions/            # Architecture Decision Records (ADRs)
 │   └── JOURNAL.md            # build journal, milestone by milestone
@@ -51,7 +55,7 @@ ask-your-notes/
 | 3 | Web app (Next.js): Documents / Upload / Chat screens + chatbot UI polish | ✅ Complete |
 | 4 | Defense in depth + ship as a GitHub-hosted repo (no public deployment) | ✅ Complete |
 
-Full chronological detail in [`docs/JOURNAL.md`](docs/JOURNAL.md).
+Full chronological detail in [`docs/JOURNAL.md`](docs/JOURNAL.md). What comes next: [ROADMAP.md](ROADMAP.md) · what changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## Run it locally
 
