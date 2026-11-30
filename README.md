@@ -37,11 +37,12 @@ ask-your-notes/
 │   └── docker-compose.yml    # Postgres 17 + pgvector
 ├── rag-primitive/            # Milestone 1: tiny "feel an embedding" demo
 ├── backend/                  # Milestone 2: .NET API (Clean Architecture)
-│   └── src/
-│       ├── Domain/           # core entities (Document, Chunk)
-│       ├── Application/      # use-cases, interfaces
-│       ├── Infrastructure/   # DB + Gemini implementations
-│       └── Api/              # HTTP endpoints
+│   ├── src/
+│   │   ├── Domain/           # core entities (Document, Chunk)
+│   │   ├── Application/      # use-cases, interfaces
+│   │   ├── Infrastructure/   # DB + Gemini implementations
+│   │   └── Api/              # HTTP endpoints
+│   └── tests/                # xUnit tests: chunking, grounding, ingestion
 └── web/                      # Milestone 3: Next.js web app
 ```
 
@@ -133,6 +134,15 @@ docker compose -f infra/docker-compose.yml down -v   # -v also deletes the Postg
 docker compose -f infra/docker-compose.yml up -d
 dotnet ef database update --project backend/src/Infrastructure --startup-project backend/src/Api
 ```
+
+### Run the tests
+
+```bash
+dotnet test backend/AskYourNotes.slnx        # unit tests, no Postgres or Gemini key needed
+cd web && npm run lint && npm run build      # web checks
+```
+
+The tests pin the rules answers depend on: chunks overlap as ADR-0005 says and lose no text, `/ask` sends the model only retrieved chunks and cites every one, and an empty search returns "I couldn't find anything in your notes" without calling the model (ADR-0006). [GitHub Actions](.github/workflows/ci.yml) runs the backend build + tests and the web lint + build on every push and pull request.
 
 ### Troubleshooting
 

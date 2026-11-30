@@ -12,4 +12,7 @@
   <Folder Name="/src/Infrastructure/">
     <Project Path="src/Infrastructure/AskYourNotes.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AskYourNotes.Tests/AskYourNotes.Tests.csproj" />
+  </Folder>
 </Solution>

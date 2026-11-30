@@ -2,6 +2,12 @@
 
 Notable changes to Ask Your Notes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Milestone history before November 2026 is summarized from the commit log; the full story is in [`docs/JOURNAL.md`](docs/JOURNAL.md).
 
+## 2026-11-30
+
+### Added
+- Backend unit tests (`backend/tests/AskYourNotes.Tests`, xUnit, 16 cases) covering the rules that decide whether an answer can be trusted: the chunker's size, overlap and lossless reassembly (ADR-0005); `/ask` sending the model only the retrieved chunks and returning each one as a citation, the top-5 retrieval setting, the "not in your notes" answer when retrieval is empty without calling the model (ADR-0006), and rejecting an empty question before any paid API call; and ingestion refusing a file with no extractable text before embedding or saving anything. Hand-written fakes stand in for Postgres and Gemini, so the tests need neither.
+- GitHub Actions CI on every push and pull request: backend restore, build and tests; web lint and production build.
+
 ## 2026-11-27
 
 ### Fixed

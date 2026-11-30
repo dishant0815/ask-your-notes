@@ -10,8 +10,7 @@ The project's own milestones (0–4) are complete; see the [README](./README.md#
 
 ## Next
 
-1. **Backend unit tests + CI on every push.** *Problem:* chunking and the strict-grounding rules ([ADR-0006](docs/decisions/0006-strict-grounding-and-citations.md)) decide whether an answer can be trusted, and nothing re-checks them when code changes. Add tests for the chunker and grounding logic and a GitHub Actions workflow running `dotnet build`/`dotnet test` plus web lint and build.
-2. **Post-hoc citation check on answers.** *Problem:* prompt-only grounding "is not bulletproof" (ADR-0006); a confident answer that quietly uses outside knowledge is the worst failure for a notes tool. Verify each cited chunk actually contains the claim, and fall back to "not in your notes" when it doesn't.
+1. **Post-hoc citation check on answers.** *Problem:* prompt-only grounding "is not bulletproof" (ADR-0006); a confident answer that quietly uses outside knowledge is the worst failure for a notes tool. Verify each cited chunk actually contains the claim, and fall back to "not in your notes" when it doesn't.
 
 ## Later
 
