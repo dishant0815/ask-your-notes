@@ -37,11 +37,7 @@ public class GeminiEmbeddingService : IEmbeddingService
             content = new { parts = new[] { new { text } } }
         };
 
-        var resp = await _http.PostAsJsonAsync(url, body, ct);
-        var json = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException(
-                $"Gemini embedContent failed: {(int)resp.StatusCode}. Body: {json}");
+        var json = await PostToGeminiAsync(url, body, "embedContent", ct);
 
         using var doc = JsonDocument.Parse(json);
         var values = doc.RootElement.GetProperty("embedding").GetProperty("values");
@@ -67,11 +63,7 @@ public class GeminiEmbeddingService : IEmbeddingService
                 }).ToArray()
             };
 
-            var resp = await _http.PostAsJsonAsync(url, body, ct);
-            var json = await resp.Content.ReadAsStringAsync(ct);
-            if (!resp.IsSuccessStatusCode)
-                throw new HttpRequestException(
-                    $"Gemini batchEmbedContents failed: {(int)resp.StatusCode}. Body: {json}");
+            var json = await PostToGeminiAsync(url, body, "batchEmbedContents", ct);
 
             using var doc = JsonDocument.Parse(json);
             var embeddings = doc.RootElement.GetProperty("embeddings");
@@ -82,6 +74,37 @@ public class GeminiEmbeddingService : IEmbeddingService
         }
 
         return all;
+    }
+
+    // Sends one request and returns the JSON body. Every way Gemini can fail
+    // (unreachable, timeout, non-2xx such as 429 quota or 5xx) becomes an
+    // AiProviderUnavailableException, which the API turns into a 503.
+    // Note: the URL carries the API key, so it is never put in a message.
+    private async Task<string> PostToGeminiAsync(string url, object body, string operation, CancellationToken ct)
+    {
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await _http.PostAsJsonAsync(url, body, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiProviderUnavailableException($"Couldn't reach Gemini ({operation}).", null, ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new AiProviderUnavailableException($"Gemini timed out ({operation}).", null, ex);
+        }
+
+        using (resp)
+        {
+            var json = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+                throw new AiProviderUnavailableException(
+                    $"Gemini {operation} failed: {(int)resp.StatusCode}. Body: {json}",
+                    (int)resp.StatusCode);
+            return json;
+        }
     }
 
     private static float[] ToFloatArray(JsonElement arr)

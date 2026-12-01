@@ -50,10 +50,30 @@ public class AskService
         // 4. Ask the LLM to answer using only those chunks.
         var answer = await _answers.AnswerAsync(question, sources, ct);
 
+        // 5. The model read the chunks and said the answer isn't there. Citing
+        //    them anyway would show "5 sources" under "I couldn't find that",
+        //    which reads as evidence for an answer that doesn't exist.
+        if (IsNotFoundAnswer(answer))
+            return new AskResult(answer, Array.Empty<Citation>());
+
         var citations = sources
             .Select(s => new Citation(s.DocumentId, s.FileName, s.Ordinal, s.Snippet))
             .ToList();
 
         return new AskResult(answer, citations);
+    }
+
+    // The grounding prompt (ADR-0006) tells the model to reply exactly
+    // "I couldn't find that in your notes." Models drift on punctuation,
+    // quotes and apostrophes, so compare a normalised form.
+    private static bool IsNotFoundAnswer(string answer)
+    {
+        var normalised = answer
+            .Trim()
+            .Trim('"', '\u201C', '\u201D', '\'')
+            .TrimEnd('.', '!')
+            .Replace('\u2019', '\'')
+            .Trim();
+        return string.Equals(normalised, "I couldn't find that in your notes", StringComparison.OrdinalIgnoreCase);
     }
 }

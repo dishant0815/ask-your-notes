@@ -2,6 +2,12 @@
 
 Notable changes to Ask Your Notes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Milestone history before November 2026 is summarized from the commit log; the full story is in [`docs/JOURNAL.md`](docs/JOURNAL.md).
 
+## 2026-12-01
+
+### Fixed
+- A "not in your notes" answer no longer lists sources. Retrieval always returns the five nearest chunks, so when the model read them and replied "I couldn't find that in your notes", the chat still showed "5 sources" under the refusal, which looked like evidence for an answer that doesn't exist. `AskService` now drops the citations when the reply is the grounding prompt's not-found sentence (tolerant of quotes, curly apostrophes and a missing full stop). 6 new xUnit cases (22 total), including one that keeps citations for a partial answer that only mentions a gap.
+- A Gemini failure (quota used up, outage, timeout, rejected key) during upload or ask returned an empty HTTP 500. The Gemini services now raise `AiProviderUnavailableException`, and the API answers 503 with a plain message ("The Gemini free-tier quota is used up for now. Your file was not saved. Try again in a minute."). The provider's raw error stays in the server log; the API key, which is part of the request URL, is never included.
+
 ## 2026-11-30
 
 ### Added

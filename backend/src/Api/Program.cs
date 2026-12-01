@@ -1,3 +1,4 @@
+using AskYourNotes.Application.Abstractions;
 using AskYourNotes.Application.Asking;
 using AskYourNotes.Application.Ingestion;
 using AskYourNotes.Infrastructure;
@@ -130,7 +131,7 @@ app.MapGet("/docs", async (AppDbContext db, CancellationToken ct) =>
 // Upload a .txt or .pdf. The backend extracts text, chunks it (~1000 chars,
 // ~100 overlap), embeds each chunk via Gemini, and stores everything in
 // Postgres + pgvector. Returns the new DocumentId and the chunk count.
-app.MapPost("/docs", async (HttpRequest req, DocumentIngestionService ingest, CancellationToken ct) =>
+app.MapPost("/docs", async (HttpRequest req, DocumentIngestionService ingest, ILogger<Program> logger, CancellationToken ct) =>
 {
     if (!req.HasFormContentType)
         return Results.BadRequest(new { error = "Send a multipart/form-data request with a 'file' field." });
@@ -159,6 +160,11 @@ app.MapPost("/docs", async (HttpRequest req, DocumentIngestionService ingest, Ca
         var result = await ingest.IngestAsync(stream, file.FileName, ct);
         return Results.Ok(result);
     }
+    catch (AiProviderUnavailableException ex)
+    {
+        logger.LogWarning(ex, "Upload of {FileName} failed: AI provider unavailable", file.FileName);
+        return AiProviderUnavailable(ex, "Your file was not saved.");
+    }
     catch (NotSupportedException ex)
     {
         return Results.BadRequest(new { error = ex.Message });
@@ -173,7 +179,7 @@ app.MapPost("/docs", async (HttpRequest req, DocumentIngestionService ingest, Ca
 // --- POST /ask ------------------------------------------------------------
 // Body: { "question": "..." }
 // Returns: { "answer": "...", "sources": [ { documentId, fileName, ordinal, snippet }, ... ] }
-app.MapPost("/ask", async (AskRequest body, AskService ask, CancellationToken ct) =>
+app.MapPost("/ask", async (AskRequest body, AskService ask, ILogger<Program> logger, CancellationToken ct) =>
 {
     if (body is null || string.IsNullOrWhiteSpace(body.Question))
         return Results.BadRequest(new { error = "Body must include a non-empty 'question'." });
@@ -181,11 +187,31 @@ app.MapPost("/ask", async (AskRequest body, AskService ask, CancellationToken ct
     if (body.Question.Length > MaxQuestionChars)
         return Results.BadRequest(new { error = $"Question must be {MaxQuestionChars} characters or fewer." });
 
-    var result = await ask.AskAsync(body.Question, ct);
-    return Results.Ok(result);
+    try
+    {
+        var result = await ask.AskAsync(body.Question, ct);
+        return Results.Ok(result);
+    }
+    catch (AiProviderUnavailableException ex)
+    {
+        logger.LogWarning(ex, "Ask failed: AI provider unavailable");
+        return AiProviderUnavailable(ex, "No answer was generated.");
+    }
 });
 
 app.Run();
+
+// 503 + a message the web app can show as-is. The provider's raw error body
+// stays in the server log (it can be long and is not meant for end users).
+static IResult AiProviderUnavailable(AiProviderUnavailableException ex, string consequence)
+{
+    var reason = ex.ProviderStatusCode == 429
+        ? "The Gemini free-tier quota is used up for now."
+        : "The AI provider (Gemini) is unavailable right now.";
+    return Results.Json(
+        new { error = $"{reason} {consequence} Try again in a minute." },
+        statusCode: StatusCodes.Status503ServiceUnavailable);
+}
 
 // Request DTO for /ask. Top-level record next to Program.cs keeps it discoverable.
 public record AskRequest(string Question);

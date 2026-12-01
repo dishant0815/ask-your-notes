@@ -55,6 +55,10 @@ internal sealed class FakeStore : IDocumentStore
 
 internal sealed class FakeAnswers : IAnswerService
 {
+    private readonly string _answer;
+
+    public FakeAnswers(string answer = "Ship v2 on Friday [1].") => _answer = answer;
+
     public int Calls { get; private set; }
     public IReadOnlyList<SourceChunk>? LastSources { get; private set; }
 
@@ -62,7 +66,7 @@ internal sealed class FakeAnswers : IAnswerService
     {
         Calls++;
         LastSources = sources;
-        return Task.FromResult("Ship v2 on Friday [1].");
+        return Task.FromResult(_answer);
     }
 }
 

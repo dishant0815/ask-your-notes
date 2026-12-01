@@ -45,6 +45,38 @@ public class AskServiceTests
             result.Sources.Select(c => (c.DocumentId, c.FileName, c.Ordinal, c.Snippet)));
     }
 
+    [Theory]
+    [InlineData("I couldn't find that in your notes.")]
+    [InlineData("\"I couldn't find that in your notes.\"")]
+    [InlineData("I couldn\u2019t find that in your notes")]
+    [InlineData("  i couldn't find that in your notes.\n")]
+    public async Task Returns_no_citations_when_the_model_says_the_answer_is_not_in_the_notes(string modelReply)
+    {
+        // Retrieval always returns the nearest chunks, even when none of them
+        // answer the question. Listing them under a "not found" reply would
+        // look like evidence for an answer that doesn't exist.
+        var store = new FakeStore(Chunk("gym.txt", 2, "Squat 3x5 on Mondays."));
+        var service = new AskService(new FakeEmbeddings(), store, new FakeAnswers(modelReply));
+
+        var result = await service.AskAsync("What's my sister's birthday?");
+
+        Assert.Equal(modelReply, result.Answer);
+        Assert.Empty(result.Sources);
+    }
+
+    [Fact]
+    public async Task Keeps_citations_when_the_answer_only_mentions_missing_details()
+    {
+        // A partial answer that notes a gap is still grounded in the chunks.
+        const string partial = "The demo is on Friday [1]. I couldn't find that in your notes for the venue.";
+        var store = new FakeStore(Chunk("standup.txt", 0, "Demo on Friday."));
+        var service = new AskService(new FakeEmbeddings(), store, new FakeAnswers(partial));
+
+        var result = await service.AskAsync("When and where is the demo?");
+
+        Assert.Single(result.Sources);
+    }
+
     [Fact]
     public async Task Retrieves_the_top_five_chunks()
     {

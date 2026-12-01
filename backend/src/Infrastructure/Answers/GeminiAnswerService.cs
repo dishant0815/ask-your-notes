@@ -67,7 +67,26 @@ public class GeminiAnswerService : IAnswerService
         history.AddSystemMessage(SystemPrompt);
         history.AddUserMessage(userPrompt);
 
-        var resp = await _chat.GetChatMessageContentAsync(history, kernel: _kernel, cancellationToken: ct);
+        ChatMessageContent resp;
+        try
+        {
+            resp = await _chat.GetChatMessageContentAsync(history, kernel: _kernel, cancellationToken: ct);
+        }
+        catch (HttpOperationException ex)
+        {
+            // Quota (429), bad key (400/403), or a Gemini outage (5xx).
+            throw new AiProviderUnavailableException(
+                $"Gemini chat completion failed: {(int?)ex.StatusCode}.", (int?)ex.StatusCode, ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiProviderUnavailableException("Couldn't reach Gemini (chat completion).", null, ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new AiProviderUnavailableException("Gemini timed out (chat completion).", null, ex);
+        }
+
         return resp.Content?.Trim() ?? "I couldn't find that in your notes.";
     }
 }
