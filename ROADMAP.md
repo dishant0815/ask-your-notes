@@ -6,7 +6,7 @@ The project's own milestones (0–4) are complete; see the [README](./README.md#
 
 ## Now
 
-- **README screenshots from a real local run.** *Problem:* a reviewer can't see what the app looks like without installing .NET, Postgres and a Gemini key. Add screenshots of the Documents, Upload and Chat screens.
+- **Screenshots of a full run with a cited answer.** *Problem:* a reviewer can't see the core promise (an answer with its source) without installing .NET, Postgres and a Gemini key. The non-AI screens and error states are in the README; the answer screens need a real run, either locally or in a CI end-to-end job with a Gemini key. Never a staged answer.
 
 ## Next
 

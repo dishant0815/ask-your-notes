@@ -4,6 +4,9 @@ Notable changes to Ask Your Notes. Format based on [Keep a Changelog](https://ke
 
 ## 2026-12-01
 
+### Added
+- README screenshots of the login gate, empty Documents list, Upload, Chat before asking, a refused upload and the Gemini-unavailable chat state, captured from the real web build with the backend stubbed (no AI answer shown); two new troubleshooting rows for the new error messages.
+
 ### Changed
 - Web app empty, loading and error states, reviewed screen by screen with the backend's responses stubbed in Playwright (server down, slow, empty list, 401, rejected upload, server error, Gemini unavailable):
   - Errors are written for the person using the app instead of raw status lines like `POST /docs failed (400): {"error":...}`. The server's own `error` message is shown when it sends one; an unreachable backend says so and names the URL.

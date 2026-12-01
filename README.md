@@ -6,6 +6,18 @@ A personal RAG (Retrieval-Augmented Generation) app: upload your notes or PDFs, 
 
 > **Status:** ✅ Shipped. Runs locally per the [run guide](#run-it-locally). The repository — code, ADRs, journal, and commit history — is the deliverable; see [ADR-0013](docs/decisions/0013-ship-on-github-not-the-cloud.md) for why we did not pursue a hosted public deployment.
 
+## Screenshots
+
+The web app's four screens, plus two of its error states. These were captured from the real Next.js build with the backend's responses stubbed (an empty document list, a rejected file, Gemini unavailable), so **none of them shows an AI answer**. Screenshots of a full run with a cited answer will be added from a real local run.
+
+| Login gate | Documents (empty) | Upload |
+|---|---|---|
+| ![Password screen that protects the demo](docs/screenshots/01-login.jpg) | ![Empty documents list with a link to upload the first note](docs/screenshots/02-documents-empty.jpg) | ![Upload screen accepting .txt or .pdf](docs/screenshots/03-upload.jpg) |
+
+| Chat, before asking | Upload refused up front | Chat when Gemini is down |
+|---|---|---|
+| ![Chat with example questions](docs/screenshots/04-chat-before-asking.jpg) | ![A .docx file rejected before upload with the reason](docs/screenshots/05-upload-rejected.jpg) | ![Chat showing a plain-language error and a Try again button](docs/screenshots/06-chat-provider-down.jpg) |
+
 ## Why this exists
 
 This is a learning vehicle. The author is a Product Manager + NYU MOT grad student building on the same stack he manages in his real product, so the goal is **understanding the tech stack by building it** — not shipping a commercial product. Every meaningful trade-off is documented as an [Architecture Decision Record](docs/decisions/) so future readers (and future-me) can see the *reasoning* behind each choice.
@@ -142,7 +154,7 @@ dotnet test backend/AskYourNotes.slnx        # unit tests, no Postgres or Gemini
 cd web && npm run lint && npm run build      # web checks
 ```
 
-The tests pin the rules answers depend on: chunks overlap as ADR-0005 says and lose no text, `/ask` sends the model only retrieved chunks and cites every one, and an empty search returns "I couldn't find anything in your notes" without calling the model (ADR-0006). [GitHub Actions](.github/workflows/ci.yml) runs the backend build + tests and the web lint + build on every push and pull request.
+The tests pin the rules answers depend on: chunks overlap as ADR-0005 says and lose no text, `/ask` sends the model only retrieved chunks and cites every one, an empty search returns "I couldn't find anything in your notes" without calling the model, and a "not in your notes" reply comes back with no citations (ADR-0006). [GitHub Actions](.github/workflows/ci.yml) runs the backend build + tests and the web lint + build on every push and pull request.
 
 ### Troubleshooting
 
@@ -152,6 +164,8 @@ The tests pin the rules answers depend on: chunks overlap as ADR-0005 says and l
 | `Missing Gemini:ApiKey` at startup | Backend isn't running in `Development` (where user-secrets load) — check the `Hosting environment:` line in the log |
 | `Address already in use` on 5057 or 3000 | A stale server is holding the port: `pkill -f AskYourNotes.Api` or `pkill -f "next dev"` |
 | Login screen rejects the password | Backend's `API_PASSWORD` doesn't match what you typed — reset it via `dotnet user-secrets ... set "API_PASSWORD" "newpw"` and restart the backend |
+| Web app says "Can't reach the Ask Your Notes server" | Backend isn't running on the URL shown (default `http://localhost:5057`; override with `NEXT_PUBLIC_API_BASE_URL` in `web/.env.local`) |
+| Upload or chat says the Gemini quota is used up (HTTP 503) | Free-tier limit reached; wait a minute (or until the daily quota resets) and press **Try again** |
 | Browser shows a CORS error | Backend is down, or `Cors:AllowedOrigins` in `backend/src/Api/appsettings.json` no longer includes `http://localhost:3000` |
 
 ## Key product decisions (the short version)
