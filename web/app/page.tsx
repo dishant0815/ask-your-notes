@@ -3,22 +3,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { listDocuments, type DocumentSummary } from "@/lib/api";
+import { ApiError, listDocuments, type DocumentSummary } from "@/lib/api";
 
 export default function DocumentsPage() {
   const [docs, setDocs] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ApiError | Error | null>(null);
+  const [attempt, setAttempt] = useState(0); // bump to retry
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         setLoading(true);
+        setError(null);
         const data = await listDocuments();
         if (!cancelled) setDocs(data);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setError(e instanceof Error ? e : new Error(String(e)));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -26,7 +28,9 @@ export default function DocumentsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
+
+  const canRetry = !(error instanceof ApiError) || error.retryable;
 
   return (
     <section>
@@ -54,10 +58,22 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      {error && (
-        <div className="animate-fade-in-up rounded-2xl border border-red-300/60 bg-red-50/80 p-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300">
-          <strong>Couldn&apos;t load documents.</strong> Is the backend running at the URL in <code>.env.local</code>?
-          <div className="mt-1 opacity-75">{error}</div>
+      {error && !loading && (
+        <div
+          role="alert"
+          className="animate-fade-in-up rounded-2xl border border-red-300/60 bg-red-50/80 p-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"
+        >
+          <strong>Couldn&apos;t load your documents.</strong>
+          <div className="mt-1">{error.message}</div>
+          {canRetry && (
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-3 rounded-full border border-red-300 px-3 py-1 text-xs font-medium hover:bg-red-100 dark:border-red-800 dark:hover:bg-red-900/40"
+            >
+              Try again
+            </button>
+          )}
         </div>
       )}
 

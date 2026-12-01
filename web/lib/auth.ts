@@ -16,13 +16,25 @@ export function getPassword(): string | null {
 }
 
 export function setPassword(pw: string): void {
+  clearReason = null;
   window.localStorage.setItem(KEY, pw);
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-export function clearPassword(): void {
+// Why the password was last cleared (e.g. the server returned 401), so the
+// login screen can say so instead of silently reappearing. Kept in memory
+// only: a page reload starts with a clean login screen.
+let clearReason: string | null = null;
+
+export function clearPassword(reason?: string): void {
+  clearReason = reason ?? null;
   window.localStorage.removeItem(KEY);
   window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Message explaining why the user was signed out, if any. */
+export function getClearReason(): string | null {
+  return clearReason;
 }
 
 export function onAuthChanged(handler: () => void): () => void {

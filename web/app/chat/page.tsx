@@ -2,12 +2,13 @@
 // Chat page: user/assistant bubbles, animated typing indicator, sticky composer.
 
 import { useEffect, useRef, useState } from "react";
-import { ask, type AskResult } from "@/lib/api";
+import { ApiError, ask, type AskResult } from "@/lib/api";
 
 type Turn = {
   question: string;
   result?: AskResult;
   error?: string;
+  retryable?: boolean;
   pending?: boolean;
 };
 
@@ -27,17 +28,25 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
 
-  async function send(q: string) {
-    if (!q.trim()) return;
-    setQuestion("");
-    const idx = turns.length;
-    setTurns((t) => [...t, { question: q, pending: true }]);
+  // One question at a time: each answer is a paid Gemini call on a small
+  // free-tier quota, and queued questions would otherwise answer out of order.
+  const busy = turns.some((t) => t.pending);
+
+  async function send(q: string, retryIndex?: number) {
+    if (!q.trim() || busy) return;
+    if (retryIndex === undefined) setQuestion("");
+    const idx = retryIndex ?? turns.length;
+    const pendingTurn: Turn = { question: q, pending: true };
+    setTurns((t) =>
+      retryIndex === undefined ? [...t, pendingTurn] : t.map((turn, i) => (i === idx ? pendingTurn : turn)),
+    );
     try {
       const result = await ask(q);
       setTurns((t) => t.map((turn, i) => (i === idx ? { question: q, result } : turn)));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setTurns((t) => t.map((turn, i) => (i === idx ? { question: q, error: msg } : turn)));
+      const retryable = !(err instanceof ApiError) || err.retryable;
+      setTurns((t) => t.map((turn, i) => (i === idx ? { question: q, error: msg, retryable } : turn)));
     }
   }
 
@@ -68,6 +77,7 @@ export default function ChatPage() {
                 <button
                   key={e}
                   onClick={() => send(e)}
+                  disabled={busy}
                   className="surface rounded-full px-3 py-1.5 text-xs text-zinc-600 transition-all hover:-translate-y-0.5 hover:border-[color:var(--accent)]/40 hover:text-[color:var(--accent)] dark:text-zinc-400"
                 >
                   {e}
@@ -78,7 +88,7 @@ export default function ChatPage() {
         ) : (
           <div className="flex flex-col gap-6 py-2">
             {turns.map((turn, i) => (
-              <ChatTurn key={i} turn={turn} />
+              <ChatTurn key={i} turn={turn} onRetry={busy ? undefined : () => send(turn.question, i)} />
             ))}
             <div ref={bottomRef} />
           </div>
@@ -94,12 +104,13 @@ export default function ChatPage() {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask your notes…"
+          placeholder={busy ? "Waiting for the answer…" : "Ask your notes…"}
+          maxLength={1000}
           className="flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-400"
         />
         <button
           type="submit"
-          disabled={!question.trim()}
+          disabled={!question.trim() || busy}
           className="gradient-accent-bg flex h-9 w-9 items-center justify-center rounded-full text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md disabled:opacity-40 disabled:hover:translate-y-0 focus-accent"
           aria-label="Send"
         >
@@ -111,7 +122,7 @@ export default function ChatPage() {
 }
 
 /* -- One Q + A pair --------------------------------------------------- */
-function ChatTurn({ turn }: { turn: Turn }) {
+function ChatTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       {/* User bubble (right) */}
@@ -134,11 +145,28 @@ function ChatTurn({ turn }: { turn: Turn }) {
             </div>
           )}
           {turn.error && (
-            <p className="text-red-600 dark:text-red-400">{turn.error}</p>
+            <div role="alert">
+              <p className="font-medium text-red-600 dark:text-red-400">No answer this time.</p>
+              <p className="mt-1 text-red-600/90 dark:text-red-400/90">{turn.error}</p>
+              {turn.retryable && onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-2 rounded-full border border-red-300 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/40"
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           )}
           {turn.result && (
             <>
               <p className="whitespace-pre-wrap leading-relaxed">{turn.result.answer}</p>
+              {turn.result.sources.length === 0 && (
+                <p className="mt-2 text-xs text-zinc-500">
+                  No source cited: nothing in your uploaded notes answers this.
+                </p>
+              )}
               {turn.result.sources.length > 0 && (
                 <details className="mt-3 rounded-xl border border-[color:var(--border)] surface-muted">
                   <summary className="cursor-pointer rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-[color:var(--accent)]">

@@ -4,7 +4,7 @@
 // clears from lib/api.ts and changes from other tabs) and re-renders.
 
 import { useState, useSyncExternalStore } from "react";
-import { getPassword, onAuthChanged, setPassword } from "@/lib/auth";
+import { getClearReason, getPassword, onAuthChanged, setPassword } from "@/lib/auth";
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   // Subscribe to the stored password as an external store. The server
@@ -19,6 +19,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (authed === null) return null;     // brief blank on first paint, avoids flash
   if (authed) return <>{children}</>;
+
+  // Set when a request came back 401, so the user knows why they're here.
+  const reason = getClearReason();
 
   return (
     <div className="flex flex-1 items-center justify-center py-16">
@@ -41,6 +44,15 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
             Shared password protects the demo from public abuse.
           </p>
         </div>
+
+        {reason && (
+          <p
+            role="alert"
+            className="mb-4 rounded-md border border-amber-300/60 bg-amber-50/80 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300"
+          >
+            {reason}
+          </p>
+        )}
 
         <label className="block text-xs font-medium text-zinc-500 mb-1">
           Password
